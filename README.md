@@ -3,7 +3,7 @@
 [![Lean 4.36.0](https://img.shields.io/badge/Lean-v4.36.0-blue)](lean4/lean-toolchain)
 [![Mathlib](https://img.shields.io/badge/Mathlib-Zero_Dependencies-brightgreen)](lean4/lakefile.toml)
 [![Sorry](https://img.shields.io/badge/sorry-0-brightgreen)](lean4/EFX/MainTheorem.lean)
-![Zenodo DOI pending](https://img.shields.io/badge/Zenodo-DOI%20pending-lightgrey)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25028352.svg)](https://doi.org/10.5281/zenodo.25028352)
 
 > **Main Theorem.** Every additive chore division instance with $n = 3$ agents, $m = 9$ indivisible chores, and arbitrary nonnegative costs admits a complete exact EFX (envy-free up to any chore) allocation.
 
