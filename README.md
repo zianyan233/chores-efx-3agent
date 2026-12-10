@@ -7,13 +7,31 @@
 
 > **Main Theorem.** Every additive chore division instance with $n = 3$ agents, $m = 9$ indivisible chores, and arbitrary nonnegative costs admits a complete exact EFX (envy-free up to any chore) allocation.
 
-Combined with Kobayashi–Mahara–Sakamoto ($m \le 2n$, *TCS 2025* / *SAGT 2023*) and Xinkai Zhang ($n = 3, m \in \{7, 8\}$, [`arXiv:2609.10585`](https://arxiv.org/abs/2609.10585)), this settles exact EFX existence for three agents across all $m \le 9$ additive chores.
+Combined with Kobayashi–Mahara–Sakamoto ($m \le 2n$, *TCS 2025* / *SAGT 2023*) and Xinkai Zhang ($n = 3, m \in \{7, 8\}$, [`arXiv:2609.10585`](https://arxiv.org/abs/2609.10585)), this repository provides an **independent**, Lean-4-formalized and dual-solver-verified proof of exact EFX existence for three agents and $m = 9$ additive chores.
 
 This repository brings together:
 1. **Paper**: [`paper/efx_3agents_9chores.pdf`](paper/efx_3agents_9chores.pdf) (11 pages; [`paper/efx_3agents_9chores.tex`](paper/efx_3agents_9chores.tex))
 2. **Standalone Lean 4 Formalization**: [`lean4/`](lean4/) (2,687 lines, `leanprover/lean4:v4.36.0`, zero Mathlib, zero `sorry`, strictly standard axioms)
 3. **Dual-Certified SMT Proof Tree & 7-Layer Audit**: `16,740` binary-tree leaves independently verified by both **Z3** and **cvc5 `--check-proofs`** in both `alt` and `zhang16` encodings (`443,538.39` total CPU seconds; audit passes in `417.05s`)
 4. **Companion Computational Studies**: [`companion_studies/`](companion_studies/) covering `m = 9..12` exact counterexample search (`1,495,872` exact evaluations, `0` counterexamples), algebraic cubic chores lower bounds ($x^3 + 6x^2 - 6x - 2 = 0$, $\gamma_3 \approx 1.10083$), and `< 3`-EFX structural/algorithmic experiments.
+
+---
+
+## Prior and Concurrent Work (Independent Discovery)
+
+This proof and its standalone Lean 4 formalization were developed independently from Kobayashi–Mahara–Sakamoto (2025) and Xinkai Zhang (`arXiv:2609.10585`), without prior knowledge of the October/December 2026 Zenodo and GitHub releases below. We make **no priority claim** on the existence of exact EFX allocations for $n = 3, m = 9$ additive chores, and thank Xinkai Zhang for pointing out these concurrent and prior works:
+
+1. **Anonymous (Oct 8, 2026)**, *Nine chores for three agents*, Zenodo [`10.5281/zenodo.23234194`](https://doi.org/10.5281/zenodo.23234194) — resolves $n = 3, m = 9$ using strict-positivity perturbation, a row-minimum-lowering reduction ($21$ free variables), and a monolithic Z3 UNSAT refutation with standalone Python Farkas/RUP proof replay (no proof-assistant formalization).
+2. **Heming Xiao (Dec 2026)**, *Exact EFX for three agents and four types of chores* ([`heming-xiao/exact-efx-four-types`](https://github.com/heming-xiao/exact-efx-four-types), Zenodo [`10.5281/zenodo.24766259`](https://doi.org/10.5281/zenodo.24766259)) and *Exact EFX for three agents and up to ten additive chores* ([`heming-xiao/exact-efx-ten-chores`](https://github.com/heming-xiao/exact-efx-ten-chores)) — push the frontier to four chore types and $m = 10$ with Lean 4 formalizations.
+
+### Methodological Comparison with Zenodo `23234194` ($n = 3, m = 9$)
+
+| Aspect | Zenodo `10.5281/zenodo.23234194` (Oct 2026) | This Repository (`chores-efx-3agent`) |
+|---|---|---|
+| **Shared foundation** | Shared-cheapest-chore insertion (KMS 2025 / Zhang 2026) + `QF_LRA` SMT refutation | Same shared-cheapest-chore insertion + `QF_LRA` SMT refutation |
+| **Canonical domain** | Strict-positivity perturbation + **Minimum-Lowering Lemma** ($c_{00}=c_{11}=c_{22}=0$, $c_{01}=c_{10}=c_{20}=1$; **$21$ free real variables**; $18{,}150$ surjective clauses; $1{,}533$ empty-bundle cases proved separately) | **No perturbation & no minimum-lowering**: un-lowered **$27$-variable** `CanAlt` / `CanZhang` domain (row sum $= 1$, $c_{00} \le c_{11} \le c_{22}$, all $19{,}683$ allocations inside the formal model) |
+| **Refutation architecture** | Single monolithic $21$-variable Z3 query (~592s / ~1,328s with trace capture) + standalone Python Farkas & Boolean RUP trace replay (`4,550` clauses, `370,780` arithmetic axioms, `172,146` RUP clauses) | Adaptive **$16{,}740$-leaf** binary split tree (`4,811` unique core allocations), independently verified by **two SMT solvers (`Z3` + `cvc5 --check-proofs`)** across **two canonical encodings (`alt` + `zhang16`)** and audited in `417.05s` |
+| **Formalization & trust boundary** | Written reductions on paper + Python RUP/Farkas checker; **not formalized** in a proof assistant | **2,687 lines of standalone Lean 4 (`v4.36.0`, zero Mathlib, zero `sorry`, standard axioms only)** verifying all reductions, pruning soundness, split-tree soundness, dual-encoding equivalence, and rational Farkas checking; leaf UNSAT discharged by dual solvers |
 
 ---
 
