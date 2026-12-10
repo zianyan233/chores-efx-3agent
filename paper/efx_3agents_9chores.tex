@@ -1,0 +1,408 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\EFX}{\mathrm{EFX}}
+\newcommand{\EF}{\mathrm{EF}}
+\newcommand{\CanAlt}{\mathrm{CanonicalAlt}}
+\newcommand{\CanZhang}{\mathrm{CanonicalZhang16}}
+\newcommand{\BadUnpruned}{\mathrm{Bad}}
+\newcommand{\BadPruned}{\mathrm{BadPruned}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\rev}{\mathrm{rev}}
+
+\title{Existence of {EFX} Allocations for Three Agents and Nine Additive Chores:\\
+A Dual-Certified, Lean-Formalized Proof}
+
+\author{Yuanhongde Wang\thanks{ORCID: \href{https://orcid.org/0009-0002-0915-1481}{0009-0002-0915-1481}. Code, Lean~4 proofs, and audit artifacts: \url{https://github.com/zianyan233/chores-efx-3agent}.}}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We prove that every instance of fair chore division with $n = 3$ agents, $m = 9$ indivisible chores, and additive nonnegative cost functions admits an exact envy-free up to any chore ($\EFX$) allocation. Together with the matching-based existence result for $m \le 2n$ ($m \le 6$ for three agents) by Kobayashi, Mahara, and Sakamoto and the computer-assisted resolution of $m \in \{7, 8\}$ by Zhang, this settles the existence of exact $\EFX$ allocations for three agents across all chore counts $m \le 9$.
+
+Because direct quantifier-free linear real arithmetic ($\mathrm{QF\_LRA}$) refutation fails to scale to $m = 9$ as a monolithic query, our proof combines three tightly coupled components: (i) an exact \emph{Shared-Cheapest-Chore Insertion Lemma} showing via top-trading cycle elimination and a five-case reallocation analysis that any minimal counterexample has strictly disjoint cheapest-chore sets across all three agents; (ii) an adaptive binary case-split tree of $16{,}740$ leaves whose minimal unsatisfiable allocation cores (mean size $85.75$, spanning $4{,}811$ of the $3^9 = 19{,}683$ allocations) are independently certified unsatisfiable by both $\mathrm{Z3}$ and $\mathrm{cvc5}\;\text{\texttt{--check-proofs}}$ across two logically equivalent canonical encodings ($\mathrm{alt}$ and $\mathrm{zhang16}$); and (iii) a $2{,}687$-line pure Lean~4 library (\texttt{leanprover/lean4:v4.36.0}, zero Mathlib, zero \texttt{sorry}, standard axioms only) formally verifying the insertion lemma, symmetry-breaking reduction, clause pruning soundness, dual-encoding equivalence, and rational Farkas certificate checking. A seven-layer independent audit verifies the entire $16{,}740$-leaf tree in $417.05\text{ s}$ wall-clock time.
+\end{abstract}
+
+\section{Introduction}
+
+Envy-freeness up to any item ($\EFX$), introduced by Caragiannis et al.~\cite{caragiannis2019unreasonable}, is one of the central fairness criteria in discrete fair division. For indivisible \emph{goods} with additive valuations, Chaudhury, Garg, and Mehlhorn~\cite{chaudhury2024efx} resolved the three-agent case affirmatively for arbitrary $m$. For indivisible \emph{chores}—items carrying nonnegative additive disutilities or costs $c_i(g) \ge 0$ that agents wish to minimize—the existence of exact $\EFX$ allocations for $n = 3$ remains open in general.
+
+Prior existence results for additive chores establish $\EFX$ when $m \le 2n$ via matching-based arguments due to Kobayashi, Mahara, and Sakamoto~\cite{kobayashi2025efx} (settling $n = 3, m \le 6$), and more recently for $n = 3$ and $m \in \{7, 8\}$ via computer-assisted SMT refutations by Zhang~\cite{zhang2026efx}. Stepping from $m = 8$ to $m = 9$ multiplies the complete allocation space from $3^8 = 6{,}561$ to $3^9 = 19{,}683$ and increases the dimension of the canonical cost matrix to $27$ real variables, causing monolithic $\mathrm{QF\_LRA}$ queries to time out under unguided branching.
+
+\begin{theorem}[Main Theorem]\label{thm:main}
+Every additive chore division instance with $n = 3$ agents, $m = 9$ indivisible chores, and arbitrary nonnegative costs $c_i(g) \in \R_{\ge 0}$ admits a complete $\EFX$ allocation.
+\end{theorem}
+
+\paragraph{Overview of Techniques and Trust Architecture.}
+Our proof isolates structural mathematics from finite combinatorial search in three stages:
+\begin{enumerate}
+  \item \textbf{Analytical Reduction (Formalized in Lean~4).} Using the inductive hypothesis for $m = 8$ (verified both in~\cite{zhang2026efx} and via our independent $25$-leaf tree artifact), we prove the \emph{Shared-Cheapest-Chore Insertion Lemma} (Lemma~\ref{lem:insertion}): if two distinct agents share a cheapest chore $g^*$, removing $g^*$, eliminating top-trading envy cycles in the resulting $(3, m-1)$ $\EFX$ allocation, and reinserting $g^*$ across five exhaustive cases yields an $\EFX$ allocation for $(3, m)$. Consequently, any minimal counterexample admits canonical normalization ($\CanAlt$, Definition~\ref{def:can_alt}) with strictly disjoint cheapest-chore argmins $\arg\min_g c_i(g) = \{i\}$ for $i \in \{0,1,2\}$, sorted diagonals $c_{00} \le c_{11} \le c_{22}$, and lexicographically sorted tail columns $3, \dots, m-1$.
+  \item \textbf{Dual-Encoded, Proof-Checked SMT Tree ($16{,}740$ Leaves).} We partition the canonical $\CanAlt$ domain via a finite binary split tree over linear threshold and ordering predicates until each of the $16{,}740$ leaves is refuted by a compact core subset of allocations (minimum $1$, median $59$, maximum $831$, total $1{,}435{,}536$ core clauses drawing from $4{,}811$ unique allocations). Every leaf core is verified under \emph{both} canonical encodings ($\mathrm{alt}$ with descending tail columns and $\mathrm{zhang16}$ with unit row sums and ascending tail columns) by \emph{two} independent SMT solvers: $\mathrm{Z3}$~\cite{demoura2008z3} and $\mathrm{cvc5}$~\cite{barbosa2022cvc5} with full internal proof checking (\texttt{--check-proofs}).
+  \item \textbf{Lean~4 Mechanization and Audit.} We formalize all mathematical reductions, clause pruning soundness ($\BadUnpruned \iff \BadPruned$), binary split-tree soundness, dual-encoding equivalence ($\CanZhang$ under tail reversal implies $\CanAlt$), and a rational Farkas certificate verifier in $2{,}687$ lines of standalone Lean~4~\cite{moura2021lean4}. We explicitly delineate the trust boundary in Section~\ref{sec:lean}: the theorem \texttt{efx\_3\_9\_from\_verified\_tree} reduces $m=9$ $\EFX$ existence to $m=8$ existence and leaf-level unsatisfiability, while leaf unsatisfiability itself is externally discharged by $\mathrm{Z3}$ and $\mathrm{cvc5}\;\text{\texttt{--check-proofs}}$ and checked end-to-end by an automated seven-layer audit suite.
+\end{enumerate}
+
+\section{Preliminaries and Structural Reductions}\label{sec:reductions}
+
+For $m \in \N$, write $[m] = \{0, 1, \dots, m-1\}$ and $[3] = \{0, 1, 2\}$. An instance with $3$ agents and $m$ chores is a matrix $c : [3] \times [m] \to \Q_{\ge 0}$ (or $\R_{\ge 0}$; note all SMT and Farkas arguments over rational/real linear inequalities coincide, and our Lean~4 formalization works over exact rationals $\Q_{\ge 0}$). For an allocation $a : [m] \to [3]$, agent $j$'s bundle is $X_j(a) = \{g \in [m] : a(g) = j\}$, and agent $i$'s cost for bundle $X_j(a)$ is $c_i(X_j(a)) = \sum_{g \in X_j(a)} c_i(g)$.
+
+\begin{definition}[Chores $\EFX$]
+An allocation $a : [m] \to [3]$ is \emph{envy-free up to any chore} ($\EFX$) for cost matrix $c$ if for all agents $i, j \in [3]$ and every chore $g \in X_i(a)$,
+\[
+c_i\bigl(X_i(a) \setminus \{g\}\bigr) \le c_i\bigl(X_j(a)\bigr).
+\]
+We write $\mathrm{AllEFX}(m)$ to assert that every nonnegative $3 \times m$ cost matrix $c$ admits an $\EFX$ allocation.
+\end{definition}
+
+Three elementary invariances hold directly from additivity and nonnegativity (formalized in \texttt{EFX/Defs.lean} and \texttt{EFX/Reductions.lean}):
+\begin{itemize}
+  \item \textbf{Row-scaling invariance}: scaling row $i$ by any $s_i > 0$ preserves $\EFX$.
+  \item \textbf{Agent/chore permutation invariance}: permuting agents or chores preserves $\EFX$.
+  \item \textbf{Zero-Row Lemma}: if some agent $i_0$ has $c_{i_0}(g) = 0$ for all $g \in [m]$, assigning all chores to $i_0$ is $\EFX$.
+\end{itemize}
+
+\subsection{Top-Trading Cycle Elimination on Three Agents}
+
+Before proving the insertion lemma, we extract an $\EFX$ allocation without $2$-cycles in the strict envy graph and possessing at least one globally envy-free (\texorpdfstring{$\EF$}{EF}) agent.
+
+\begin{lemma}[Acyclic Envy / Existence of an \texorpdfstring{$\EF$}{EF} Agent]\label{lem:acyclic}
+Let $c : [3] \times [m] \to \Q_{\ge 0}$ admit an $\EFX$ allocation $a_0$. Then $c$ admits an $\EFX$ allocation $b$ obtained by permuting bundles of $a_0$ such that:
+\begin{enumerate}
+  \item There exists an envy-free agent $r \in [3]$ satisfying $c_r(X_r(b)) \le c_r(X_j(b))$ for all $j \in [3]$; and
+  \item No two agents $p \neq q$ in $[3] \setminus \{r\}$ form a strict $2$-cycle preferring each other's bundle over both $X_r(b)$ and their own bundle, i.e., we never simultaneously have
+  \[
+  c_p(X_q(b)) < \min\{c_p(X_r(b)), c_p(X_p(b))\}
+  \quad\text{and}\quad
+  c_q(X_p(b)) < \min\{c_q(X_r(b)), c_q(X_q(b))\}.
+  \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Let $b$ be a bundle permutation of $a_0$ minimizing the total social cost $\Phi(b) = \sum_{i=0}^2 c_i(X_i(b))$ among all $6$ permutations in $S_3$. If an agent swaps into a bundle $X_{\pi(i)}(b)$ that minimizes $c_i(\cdot)$ among $\{X_0(b), X_1(b), X_2(b)\}$, their cost satisfies $c_i(X_{\pi(i)}(b)) \le c_i(X_i(b))$; moreover, whenever $i$ moves from $X_i(b)$ to a strictly cheaper bundle $X_{\pi(i)}(b)$, the original $\EFX$ inequalities $c_i(X_i(b) \setminus \{g\}) \le c_i(X_j(b))$ still hold for the remaining agents staying put, and hold trivially for the moving agent because $c_i(X_{\pi(i)}(b) \setminus \{g\}) \le c_i(X_{\pi(i)}(b)) \le c_i(X_j(b))$.
+
+If no agent were $\EF$ under $b$, each $i \in [3]$ would pick a strictly cheaper bundle $t(i) \neq i$. Because $[3]$ has size $3$, $t$ must contain either a $2$-cycle $p \leftrightarrow q$ or a $3$-cycle $0 \to 1 \to 2 \to 0$. Permuting bundles along that cycle fixes any non-cycle agent (or moves all three in a $3$-cycle), preserves $\EFX$, and strictly decreases $\Phi(b)$, contradicting minimality of $\Phi(b)$. Likewise, if $p \neq q$ in $[3] \setminus \{r\}$ formed a strict $2$-cycle preferring each other's bundle over both $X_r(b)$ and their own bundle, swapping $p$ and $q$ while fixing $r$ gives each of $p, q$ a bundle minimum among all three bundles, preserves $\EFX$, and strictly lowers $\Phi(b)$, again a contradiction.
+\end{proof}
+
+\subsection{Shared-Cheapest-Chore Insertion Lemma}
+
+We now give the self-contained proof eliminating all instances where two distinct agents share a cheapest chore.
+
+\begin{lemma}[Shared-Cheapest-Chore Insertion]\label{lem:insertion}
+Assume $\mathrm{AllEFX}(m)$. Let $c : [3] \times [m+1] \to \Q_{\ge 0}$, let $p \neq q \in [3]$ be distinct agents, and suppose there exists a chore $g^* \in [m+1]$ satisfying $c_p(g^*) \le c_p(g)$ and $c_q(g^*) \le c_q(g)$ for all $g \in [m+1]$. Then $c$ admits an $\EFX$ allocation.
+\end{lemma}
+
+\begin{proof}
+Let $c'$ be the $(3, m)$ restriction of $c$ to $[m+1] \setminus \{g^*\}$. By $\mathrm{AllEFX}(m)$ and Lemma~\ref{lem:acyclic}, there exists an $\EFX$ allocation $b$ for $c'$ with an envy-free agent $r \in [3]$ and no strict $2$-cycle in $[3] \setminus \{r\}$ as in Lemma~\ref{lem:acyclic}. Note a general criterion: if we permute bundles of $b$ by $\pi \in S_3$ (so agent $i$ receives $X_{\pi(i)}(b)$) and insert $g^*$ into some agent's bundle $X_{k^*}(b)$ ($k^* \in [3]$), then:
+\begin{itemize}
+  \item If agent $i$ keeps its own bundle ($\pi(i) = i$) and does not receive $g^*$ ($k^* \neq i$), $i$ remains $\EFX$ because $c_i$-costs on $X_j$ only nondecrease when $g^*$ is added elsewhere.
+  \item If $k^* \neq \pi(i)$ and $c'_i(X_{\pi(i)}(b)) \le c'_i(X_{j'}(b)) + \mathbf{1}[k^* = j']\, c_i(g^*)$ for all $j' \in [3]$, then $i$ is $\EFX$ since $c_i(X_{\pi(i)}(b) \setminus \{g\}) \le c'_i(X_{\pi(i)}(b))$.
+  \item If $k^* = \pi(i)$, $g^*$ is a minimum-cost chore for $i$ ($c_i(g^*) \le c_i(g)$ for all $g$), and $c'_i(X_{\pi(i)}(b)) \le c'_i(X_{j'}(b))$ for all $j' \in [3]$, then removing any $g \in X_{\pi(i)}(b) \cup \{g^*\}$ gives cost at most $c'_i(X_{\pi(i)}(b))$, so $i$ is $\EFX$.
+\end{itemize}
+We now construct such an extension in five exhaustive cases:
+\begin{enumerate}
+  \item \textbf{Case 1 ($p$ is $\EF$ under $b$).} Fix $\pi = \mathrm{id}$ and $k^* = p$: give $g^*$ to $p$. Since $p$ is $\EF$ and $g^*$ is cheapest for $p$, all three agents are $\EFX$.
+  \item \textbf{Case 2 ($q$ is $\EF$ under $b$).} Fix $\pi = \mathrm{id}$ and $k^* = q$: give $g^*$ to $q$. Symmetrically, all three agents are $\EFX$.
+  \item \textbf{Case 3 (Direct insertion into $r$).} Neither $p$ nor $q$ is $\EF$, so $r \notin \{p, q\}$ and $\{p, q, r\} = [3]$. Attempt $\pi = \mathrm{id}$, $k^* = r$ (give $g^*$ to $r$). Both $p$ and $q$ remain $\EFX$. If $r$ is also $\EFX$ under $X_r(b) \cup \{g^*\}$, we are done. Otherwise, since $c'_r(X_r(b) \setminus \{g\}) \le c'_r(X_r(b))$ for $g \in X_r(b)$, failure of $\EFX$ for $r$ requires the existence of some $j_0 \in \{p, q\}$ such that
+  \[
+  c'_r(X_{j_0}(b)) < c'_r(X_r(b)) + c_r(g^*).
+  \]
+  Choose $j^* \in \{p, q\}$ minimizing $c'_r(X_{\cdot}(b))$ and let $k^*$ be the remaining agent in $\{p, q\}$. Then $c'_r(X_{j^*}(b)) \le c'_r(X_{k^*}(b))$ and $c'_r(X_{j^*}(b)) < c'_r(X_r(b)) + c_r(g^*)$. In particular, if $r$ receives $X_{j^*}(b)$ while $X_r(b) \cup \{g^*\}$ goes to either $j^*$ or $k^*$, then $r$ is completely $\EF$ (hence $\EFX$).
+  \item \textbf{Case 4 ($j^*$ weakly prefers $X_r(b)$ to $X_{k^*}(b)$).} Set $\pi(r) = j^*$, $\pi(j^*) = r$, $\pi(k^*) = k^*$, and place $g^*$ with $j^*$ (inside $X_r(b)$). Agent $k^*$ stays on $X_{k^*}(b)$ and remains $\EFX$. Agent $r$ holds $X_{j^*}(b)$ and satisfies the Case-3 bounds against $X_{k^*}(b)$ and $X_r(b) \cup \{g^*\}$. Because $j^*$ is not $\EF$ under $b$ and $c'_{j^*}(X_r(b)) \le c'_{j^*}(X_{k^*}(b))$, we must have $c'_{j^*}(X_r(b)) < c'_{j^*}(X_{j^*}(b))$; hence $j^*$ is $\EF$ on $X_r(b)$ and has cheapest chore $g^*$, so $j^*$ is $\EFX$ on $X_r(b) \cup \{g^*\}$.
+  \item \textbf{Case 5 ($j^*$ strictly prefers $X_{k^*}(b)$ to $X_r(b)$).} Then $c'_{j^*}(X_{k^*}(b)) < c'_{j^*}(X_r(b))$ and, since $j^*$ is not $\EF$, $c'_{j^*}(X_{k^*}(b)) < c'_{j^*}(X_{j^*}(b))$. By Lemma~\ref{lem:acyclic}, $j^*$ and $k^*$ cannot form a strict $2$-cycle over $X_r(b)$ and their own bundles; because $k^*$ is also not $\EF$, this forces $c'_{k^*}(X_r(b)) \le c'_{k^*}(X_{j^*}(b))$ and $c'_{k^*}(X_r(b)) < c'_{k^*}(X_{k^*}(b))$. Consider the $3$-cycle $\pi(r) = j^*$, $\pi(j^*) = k^*$, $\pi(k^*) = r$, placing $g^*$ with $k^*$ (inside $X_r(b)$). Agent $r$ is $\EF$ as in Case~4; agent $j^*$ gets its globally best bundle $X_{k^*}(b)$ and is $\EF$; agent $k^*$ is $\EF$ on $X_r(b)$ and has cheapest chore $g^*$, so $k^*$ is $\EFX$ on $X_r(b) \cup \{g^*\}$. \qedhere
+\end{enumerate}
+\end{proof}
+
+\subsection{Canonical Normalizations and Dual Encodings}
+
+Given two length-$3$ column vectors $u, v \in \Q^3$, define the strict/weak lexicographic order $u \le_{\mathrm{lex}} v$ by $u_0 < v_0 \lor (u_0 = v_0 \land u_1 < v_1) \lor (u_0 = v_0 \land u_1 = v_1 \land u_2 \le v_2)$, and $u \ge_{\mathrm{lex}} v$ iff $v \le_{\mathrm{lex}} u$. For $m \ge 3$, define the tail-column reversal involution $\rev_m : [m] \to [m]$ fixing $\{0, 1, 2\}$ and sending $g \mapsto (m + 2) - g$ for $g \in \{3, \dots, m-1\}$.
+
+\begin{definition}[Canonical Normalizations]\label{def:can_alt}
+Fix $m \ge 3$ and $c : [3] \times [m] \to \Q_{\ge 0}$.
+\begin{itemize}
+  \item $c$ satisfies $\CanAlt(m, c)$ if: (i) $\sum_{g \in [m]} c_i(g) > 0$ (and, under normalization, $= 1$) for each $i \in [3]$; (ii) $c_i(i) \le c_i(g)$ for all $i \in [3], g \in [m]$; (iii) for all $p \neq q$ in $[3]$ and all $g \in [m]$, $c_p(p) < c_p(g) \lor c_q(q) < c_q(g)$ (disjoint argmins); (iv) $c_0(0) \le c_1(1) \le c_2(2)$; and (v) columns $3, \dots, m-1$ are lexicographically nonincreasing: $c_{\cdot, k} \ge_{\mathrm{lex}} c_{\cdot, k+1}$ for $3 \le k < m - 1$.
+  \item $c$ satisfies $\CanZhang(m, c)$~\cite{zhang2026efx} if: (i) $\sum_{g \in [m]} c_i(g) = 1$ for all $i$; (ii) $c_i(i) \le c_i(g)$; (iii) for all $p \neq q$ and $g$, $(\exists h \neq g,\, c_p(h) < c_p(g)) \lor (\exists h \neq g,\, c_q(h) < c_q(g))$; (iv) $c_0(0) \le c_1(1) \le c_2(2)$; and (v) columns $3, \dots, m-1$ are lexicographically nondecreasing ($c_{\cdot, k} \le_{\mathrm{lex}} c_{\cdot, k+1}$).
+\end{itemize}
+\end{definition}
+
+Combining the Zero-Row Lemma, row-sum scaling, Lemma~\ref{lem:insertion}, agent diagonal sorting, and chore sorting into $[g_0, g_1, g_2] \mathbin{\Vert} \mathrm{sort}_{\ge_{\mathrm{lex}}}([m]\setminus\{g_0,g_1,g_2\})$ yields the main analytical reduction (Theorem~\texttt{efx\_of\_canonical\_alt} in Lean~4):
+
+\begin{theorem}[Reduction to Canonical Form]\label{thm:reduction}
+For any $m \ge 3$, if $\mathrm{AllEFX}(m-1)$ holds and every instance $c$ satisfying $\CanAlt(m, c)$ admits an $\EFX$ allocation, then $\mathrm{AllEFX}(m)$ holds. Moreover, for any $c$ satisfying $\CanZhang(m, c)$, the tail-reversed instance $c^{\rev}(i, g) = c(i, \rev_m(g))$ satisfies $\CanAlt(m, c^{\rev})$.
+\end{theorem}
+
+\section{Computational Refutation Methodology}\label{sec:method}
+
+To prove that no counterexample satisfies $\CanAlt(9, c)$, it suffices to show that the conjunctive formula
+\[
+\Phi_{\mathrm{alt}}(c) \;:=\; \CanAlt(9, c) \;\land\; \bigwedge_{a \in [3]^9} \BadUnpruned_a(c)
+\]
+is unsatisfiable over $\R^{3 \times 9}$, where $\BadUnpruned_a(c)$ asserts that allocation $a$ violates $\EFX$:
+\[
+\BadUnpruned_a(c) \;:=\; \bigvee_{i \in [3]} \bigvee_{j \in [3]} \bigvee_{g \in X_i(a)} \Bigl(c_i\bigl(X_i(a)\setminus\{g\}\bigr) > c_i\bigl(X_j(a)\bigr)\Bigr).
+\]
+
+\subsection{Equivalence of Pruned Bad Clauses}\label{sec:pruning}
+
+Each full clause $\BadUnpruned_a(c)$ contains up to $27$ linear inequalities. Under $\CanAlt(m, c)$, many disjuncts are redundant. Define $\BadPruned_a(c)$ by applying four sound reductions (matching \texttt{bad\_clause\_pruned} in \texttt{efx\_common.py}):
+\begin{enumerate}
+  \item \textbf{Omit self-comparisons ($j = i$)}: Since $c_i(g) \ge 0$, $c_i(X_i(a) \setminus \{g\}) \le c_i(X_i(a))$ always holds.
+  \item \textbf{Skip singleton or empty bundles ($|X_i(a)| \le 1$)}: Removing the sole chore leaves cost $0 \le c_i(X_j(a))$.
+  \item \textbf{Diagonal chore dominance ($i \in X_i(a)$)}: Since $c_i(i) \le c_i(g)$ for all $g$, subtracting $c_i(i)$ maximizes $c_i(X_i(a) \setminus \{g\})$; hence only $g = i$ needs to be checked for agent $i$.
+  \item \textbf{Tail dominance for agent~$0$}: Because columns $3, \dots, m-1$ are lexicographically nonincreasing, the first coordinate satisfies $c_0(3) \ge c_0(4) \ge \dots \ge c_0(m-1)$. Thus, for agent $0$ when $0 \notin X_0(a)$, among $X_0(a) \cap \{3, \dots, m-1\}$ only the maximum index $g_{\max} = \max(X_0(a) \cap \{3, \dots, m-1\})$ minimizes $c_0(g)$ and maximizes $c_0(X_0(a) \setminus \{g\})$.
+\end{enumerate}
+
+\begin{lemma}[Pruning Equivalence, Lean~4 \texttt{badUnpruned\_iff\_badPruned}]\label{lem:pruning}
+For every $m \ge 3$, every $c$ satisfying $\CanAlt(m, c)$, and every $a \in [3]^m$,
+\[
+\BadUnpruned_a(c) \iff \BadPruned_a(c).
+\]
+\end{lemma}
+
+\subsection{Adaptive Binary Split Tree and Core Minimization}
+
+At $m = 9$, $\Phi_{\mathrm{alt}}(c)$ still involves $19{,}683$ allocations—too large to pass directly to a single SMT call without timing out. Instead, we partition $\CanAlt(9, c)$ recursively by constructing a finite binary decision tree $\mathcal{T}$ whose internal nodes split on linear or ordering predicates $P(c)$ into left child ($P(c)$) and right child ($\neg P(c)$). At each leaf $\ell$ with path conjunction $\pi_\ell(c)$, we extract a small unsatisfiable core subset of allocations $K_\ell \subseteq [3]^9$ such that already
+\[
+\Psi_\ell^{\mathrm{alt}}(c) \;:=\; \CanAlt(9, c) \;\land\; \pi_\ell(c) \;\land\; \bigwedge_{a \in K_\ell} \BadPruned_a(c)
+\]
+is unsatisfiable. By Lemma~\ref{lem:pruning} and structural induction on $\mathcal{T}$ (Lean~4 theorem \texttt{tree\_sound}), unsatisfiability of $\Psi_\ell^{\mathrm{alt}}$ at every leaf refutes $\Phi_{\mathrm{alt}}$ globally.
+
+\subsection{Dual Independent Verification (\texorpdfstring{$\mathrm{alt}$ vs.\ $\mathrm{zhang16}$, $\mathrm{Z3}$ vs.\ $\mathrm{cvc5}$}{alt vs. zhang16, Z3 vs. cvc5})}
+
+To guard against both modeling bugs in canonical symmetry breaking and soundness bugs in any single SMT solver, we verified every leaf $\ell \in \mathcal{T}$ in \emph{four} ways:
+\begin{itemize}
+  \item \textbf{Dual Canonical Encodings}: Each leaf was solved in $\mathrm{alt}$ (using $\CanAlt$, positive row sums $\sum_g c_i(g) > 0$, simplified disjointness, descending tail columns) \emph{and} in the translated $\mathrm{zhang16}$ encoding~\cite{zhang2026efx} (using $\CanZhang$, unit row sums $\sum_g c_i(g) = 1$, Zhang's exact existential disjointness, ascending tail columns under $\rev_9$, and reversed core allocations $a \circ \rev_9$). Notice that $\CanAlt$ omits $\sum_g c_i(g) = 1$ (only requiring $> 0$); proving $\mathrm{alt}$ unsatisfiable without unit-sum constraints is strictly stronger, while Theorem~\ref{thm:reduction} bridges $\CanZhang$ directly to $\CanAlt$.
+  \item \textbf{Independent Solvers with Proof Checking}: Both encodings on all $16{,}740$ leaves were verified by $\mathrm{Z3}$ and independently by $\mathrm{cvc5}$ invoked with \texttt{--check-proofs} (Alethe proof production and internal proof-checker validation).
+\end{itemize}
+
+\section{Empirical Results and Seven-Layer Audit}\label{sec:results}
+
+Table~\ref{tab:progression} summarizes how the computational complexity evolves across $m = 7, 8, 9$ for $n = 3$ agents using our canonical reductions and core-minimized SMT pipeline. Whereas $m = 7$ is discharged at the root by a single $93$-allocation core in $1.67\text{ s}$ ($\mathrm{Z3}$) / $1.84\text{ s}$ ($\mathrm{cvc5}\;\text{\texttt{--check-proofs}}$), and $m = 8$ closes with $25$ leaves (median core size $228$), $m = 9$ requires $16{,}740$ leaves spanning depths $7$ through $21$.
+
+\begin{table}[t]
+\centering
+\caption{Computational scaling across $n = 3$ chores instances for $m \in \{7, 8, 9\}$ using verified core trees.}
+\label{tab:progression}
+\small
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+$m$ & Alloc.\ ($3^m$) & Leaves & Unique Core & Core (min / med / max) & $\mathrm{Z3}$ ($\mathrm{alt}$) s & $\mathrm{cvc5}$ ($\mathrm{alt}$) s \\
+\midrule
+$7$ & $2{,}187$ & $1$ & $93$ & $93 / 93 / 93$ & $1.67$ & $1.84$ \\
+$8$ & $6{,}561$ & $25$ & --- & $86 / 228 / 620$ & $468.38$ & $7{,}745.63$ \\
+$9$ & $19{,}683$ & $16{,}740$ & $4{,}811$ & $1 / 59 / 831$ & $33{,}686.60$ & $263{,}610.85$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Anatomy of the \texorpdfstring{$m = 9$}{m = 9} Proof Tree}
+
+The finalized $m = 9$ proof certificate (\texttt{m9\_full\_dual\_cvc5\_verified.json}) contains $16{,}740$ leaves. Across all leaves, the total number of core clauses is $\sum_\ell |K_\ell| = 1{,}435{,}536$, drawing from $4{,}811$ unique allocations ($24.44\%$ of $3^9 = 19{,}683$). Leaf core sizes have mean $85.75$ and quantiles:
+\begin{align*}
+\min &= 1,\quad p_{10} = 32,\quad p_{25} = 45,\quad p_{50} = 59,\quad p_{75} = 84, \\
+p_{90} &= 180,\quad p_{95} = 256,\quad p_{99} = 442,\quad \max = 831.
+\end{align*}
+Table~\ref{tab:depth} reports the complete depth distribution across depths $7$–$21$, peaking at depth $18$ ($5{,}493$ leaves, $32.81\%$ of the tree). Table~\ref{tab:topallocs} lists the five allocations appearing most frequently across unsatisfiable leaf cores.
+
+\begin{table}[t]
+\centering
+\caption{Depth distribution of the $16{,}740$ leaves in the $m = 9$ binary split tree.}
+\label{tab:depth}
+\begin{tabular}{@{}rrrrrrrr@{}}
+\toprule
+Depth & Leaves & Share & Depth & Leaves & Share & Depth & Leaves \\
+\midrule
+$7$  & $20$  & $0.12\%$ & $12$ & $377$   & $2.25\%$ & $17$ & $2{,}649$ \\
+$8$  & $24$  & $0.14\%$ & $13$ & $714$   & $4.27\%$ & $18$ & $5{,}493$ \\
+$9$  & $45$  & $0.27\%$ & $14$ & $1{,}799$ & $10.75\%$ & $19$ & $1{,}376$ \\
+$10$ & $152$ & $0.91\%$ & $15$ & $1{,}662$ & $9.93\%$ & $20$ & $2$ \\
+$11$ & $197$ & $1.18\%$ & $16$ & $2{,}226$ & $13.30\%$ & $21$ & $4$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Top five most frequent allocations across the $16{,}740$ leaf cores for $m = 9$.}
+\label{tab:topallocs}
+\begin{tabular}{@{}clr@{}}
+\toprule
+Rank & Allocation $a = (a(0), \dots, a(8)) \in [3]^9$ & Leaf Appearances \\
+\midrule
+$1$ & $(1, 1, 2, 1, 2, 2, 0, 0, 0)$ & $4{,}206$ \\
+$2$ & $(2, 1, 2, 2, 1, 1, 0, 0, 0)$ & $4{,}068$ \\
+$3$ & $(1, 1, 2, 1, 2, 0, 2, 0, 0)$ & $3{,}817$ \\
+$4$ & $(2, 1, 2, 2, 0, 1, 1, 0, 2)$ & $3{,}744$ \\
+$5$ & $(2, 1, 2, 2, 1, 0, 1, 0, 0)$ & $3{,}700$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Seven-Layer Independent Audit and CPU Budget}
+
+To confirm integrity of the $16{,}740$-leaf certificate beyond trusting the initial search script, we ran an independent verification suite (\texttt{audit\_m9\_proof.py}), producing \texttt{m9\_audit\_report.json} with \texttt{ALL\_PASSED = true} in $417.05\text{ s}$ wall-clock time. Table~\ref{tab:audit} summarizes all seven audit layers, and Table~\ref{tab:cputime} gives the cumulative solver CPU seconds recorded across encodings and tools.
+
+\begin{table}[t]
+\centering
+\caption{Summary of the seven-layer verification audit (\texttt{audit\_m9\_proof.py}, $417.05\text{ s}$ wall time).}
+\label{tab:audit}
+\begin{tabular}{@{}lp{5.8cm}l@{}}
+\toprule
+Audit Layer & Check Performed & Outcome \\
+\midrule
+1.\ Tree Topology & Root coverage, binary node completeness, $16{,}740$ disjoint leaves covering $\CanAlt(9)$, zero duplicates & Passed ($0$ gaps) \\
+2.\ Equivalence Theory & Formal Z3 + cvc5 SMT proof that $\CanZhang(9, c) \implies \CanAlt(9, c^{\rev})$ & Proved (\texttt{true}) \\
+3.\ $\mathrm{Z3}$ ($\mathrm{alt}$, pruned) & Re-verify all $16{,}740$ leaf cores using $\mathrm{Z3}$ on $\CanAlt + \BadPruned$ & $16{,}740 / 16{,}740$ \texttt{unsat} \\
+4.\ $\mathrm{Z3}$ ($\mathrm{zhang16}$, pruned) & Re-verify all $16{,}740$ translated leaf cores using $\mathrm{Z3}$ on $\CanZhang$ & $16{,}740 / 16{,}740$ \texttt{unsat} \\
+5.\ $\mathrm{cvc5}$ ($\mathrm{alt}$, \texttt{--check-proofs}) & Re-verify all $16{,}740$ leaves with $\mathrm{cvc5}$ proof checking & $16{,}740 / 16{,}740$ \texttt{unsat} \\
+6.\ $\mathrm{cvc5}$ ($\mathrm{zhang16}$, \texttt{--check-proofs}) & Re-verify all $16{,}740$ translated leaves with $\mathrm{cvc5}$ proof checking & $16{,}740 / 16{,}740$ \texttt{unsat} \\
+7.\ Spot \& Mutation Checks & $10$ leaves $\mathrm{Z3}$ unpruned ($\BadUnpruned$) + $20$ leaves $\mathrm{cvc5}$ $\mathrm{zhang16}$ unpruned/alt + $5$ core-minimality mutations ($\text{drop } 1 \text{ clause} \implies \texttt{sat}$) & All passed ($10, 20, 5$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Cumulative CPU time by solver and encoding across the full proof verification ($443{,}538\text{ s}$ total).}
+\label{tab:cputime}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Verification Component & Instances Checked & CPU Seconds \\
+\midrule
+$\mathrm{Z3}$ ($\mathrm{alt}$, pruned) & $16{,}740$ & $33{,}686.60$ \\
+$\mathrm{Z3}$ ($\mathrm{zhang16}$, pruned) & $16{,}740$ & $126{,}801.46$ \\
+$\mathrm{cvc5}$ ($\mathrm{alt}$, \texttt{--check-proofs}) & $16{,}740$ & $263{,}610.85$ \\
+$\mathrm{cvc5}$ ($\mathrm{zhang16}$, \texttt{--check-proofs}) & $16{,}740$ & $18{,}957.37$ \\
+Equivalence proofs ($\mathrm{Z3} + \mathrm{cvc5}$) & $1$ global formula & $482.11$ \\
+\midrule
+\textbf{Total Verification Compute} & --- & $\mathbf{443{,}538.39}$ ($\approx 123.2\text{ CPU-h}$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In the five mutation checks (at leaf indices covering depths $15$–$19$: $(18,40,0)$, $(18,143,0)$, $(15,116,0)$, $(17,63,0)$, $(19,14,0)$ where triples index depth, core size, and failed drops), removing a single core allocation turns the formula from \texttt{unsat} to \texttt{sat}, yielding an explicit partial cost matrix on which the remaining core allocations all fail $\EFX$.
+
+\section{Lean 4 Formalization and Trust Boundary}\label{sec:lean}
+
+While SMT solvers establish finite leaf unsatisfiability, lifting finite leaf checks to Theorem~\ref{thm:main} requires proving that no case was missed in canonicalization, insertion elimination, clause pruning, or tree splitting. We formalized the entire mathematical and logical infrastructure in pure Lean~4 (\texttt{leanprover/lean4:v4.36.0}) depending exclusively on Lean's core \texttt{Init} library (no Mathlib, no \texttt{sorry}, no custom axioms). Table~\ref{tab:lean} inventories all modules, totaling $2{,}687$ lines.
+
+\begin{table}[t]
+\centering
+\caption{Inventory of the Lean~4 formalization (\texttt{leanprover/lean4:v4.36.0}, zero Mathlib, zero \texttt{sorry}).}
+\label{tab:lean}
+\begin{tabular}{@{}lrp{8.8cm}@{}}
+\toprule
+Module & Lines & Key Definitions and Proved Theorems \\
+\midrule
+\texttt{EFX.lean} & $4$ & Root package re-exporting all submodules \\
+\texttt{EFX/Defs.lean} & $536$ & \texttt{ratSum}, \texttt{skipAt}/\texttt{unskipAt}, \texttt{ratSum\_perm}, \texttt{IsEFX}, scaling \& permutation invariances \\
+\texttt{EFX/Reductions.lean} & $1{,}581$ & \texttt{efx\_of\_zero\_row}, \texttt{efx\_acyclic\_envy}, \texttt{efx\_insertion\_shared\_cheapest}, \texttt{efx\_of\_canonical\_alt} \\
+\texttt{EFX/Soundness.lean} & $532$ & \texttt{badUnpruned\_iff\_badPruned}, \texttt{tree\_sound}, \texttt{zhang16\_implies\_alt\_rev}, \texttt{farkas\_unsat\_sound} \\
+\texttt{EFX/MainTheorem.lean} & $34$ & Composed conditional theorem \texttt{efx\_3\_9\_from\_verified\_tree} \\
+\midrule
+\textbf{Total} & $\mathbf{2{,}687}$ & Built cleanly with \texttt{lake build} ($12$ jobs, $0$ errors, $0$ warnings) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Evaluating \texttt{\#print axioms} via \texttt{lake env lean} confirms that \texttt{EFX.efx\_3\_\allowbreak 9\_from\_\allowbreak verified\_tree} and every supporting result in Table~\ref{tab:lean} depend solely on Lean's three standard axioms:
+\[
+[\texttt{propext},\; \texttt{Classical.choice},\; \texttt{Quot.sound}].
+\]
+
+\paragraph{Formalization Highlights.}
+\begin{itemize}
+  \item \textbf{Chore-Permutation Bijection without Mathlib}: In \texttt{EFX/Reductions.lean}, we build an explicit insertion-sort permutation \texttt{sortDescByLex} and list-index inverse \texttt{idxOf}, proving $\sigma_{\mathrm{inv}}(\sigma(x)) = x$ and $\sigma(\sigma_{\mathrm{inv}}(g)) = g$ directly from \texttt{Nodup} and \texttt{List.finRange} membership, enabling full canonical reduction in \texttt{efx\_of\_canonical\_alt}.
+  \item \textbf{Rational Farkas Checker}: Alongside SMT tree soundness, \texttt{EFX/Soundness.lean} proves \texttt{farkas\_unsat\_sound} for arbitrary rational linear constraint lists $(\sum_k \lambda_k a_k = 0,\; \lambda_k \ge 0,\; \sum_k \lambda_k b_k \le 0$ with strictness when equal to $0)$, together with a kernel-verified self-test.
+\end{itemize}
+
+\paragraph{Explicit Trust Boundary and Alethe Proof Scaling.}
+Theorem~\texttt{efx\_3\_\allowbreak 9\_\allowbreak from\_\allowbreak verified\_tree} has signature:
+{\small
+\[
+\texttt{AllEFX 8} \;\longrightarrow\; \forall (t : \texttt{SplitTree 9}),\; \texttt{TreeLeavesUnsat 9 } t \;\longrightarrow\; \texttt{AllEFX 9}.
+\]
+}
+Thus, the formal mathematical proof from $(m = 8)$ plus leaf unsatisfiability to $(m = 9)$ is $100\%$ kernel-checked inside Lean~4, whereas the base case $\mathrm{AllEFX}(8)$~\cite{zhang2026efx} and the $16{,}740$ leaf refutations are trusted via external independent verification ($\mathrm{Z3}$ + $\mathrm{cvc5}\;\text{\texttt{--check-proofs}}$).
+
+Why not replay all $16{,}740$ LP/SMT proofs directly inside the Lean~4 kernel? We measured actual $\mathrm{cvc5}$ Alethe proof object sizes across typical leaves of our tree:
+\begin{center}
+\begin{tabular}{@{}rrr@{}}
+\toprule
+Leaf Core Size $|K_\ell|$ & Raw Alethe Proof Size (Bytes) & $\mathrm{cvc5}\;\text{\texttt{--check-proofs}}$ Time (s) \\
+\midrule
+$26$ & $2{,}766{,}539$ ($2.64\text{ MiB}$) & $0.93$ \\
+$45$ & $3{,}759{,}305$ ($3.59\text{ MiB}$) & $1.23$ \\
+$59$ (median) & $4{,}697{,}489$ ($4.48\text{ MiB}$) & $1.65$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+At the median leaf size ($4.48\text{ MiB}$ for $|K_\ell| = 59$, and larger for the $8{,}370$ leaves above median), materializing raw Alethe proofs across all $16{,}740$ leaves requires roughly $75\text{ GB}$ of proof text and substantially more when expanded into explicit rational Farkas certificates inside Lean's kernel. Hybridizing Lean~4 structural proofs with dual-solver, internal-proof-checked SMT leaf certificates therefore provides an effective engineering balance between mathematical rigor and computational tractability.
+
+\paragraph{Transparency and AI-Assistance Note.}
+AI coding and reasoning agents assisted with proof search scripting, distributed SMT orchestration, Lean~4 formalization, and manuscript drafting under human direction and verification. All mathematical claims in this paper rest strictly on the machine-checked Lean~4 kernel proof (zero \texttt{sorry}, standard axioms only) and independent dual-solver ($\mathrm{Z3}$ and $\mathrm{cvc5}\;\text{\texttt{--check-proofs}}$) verification across the $16{,}740$-leaf certificate.
+
+\section{Discussion and Scaling Outlook (\texorpdfstring{$m = 10$}{m = 10})}\label{sec:discussion}
+
+Our work settles exact $\EFX$ existence for $n = 3$ agents and $m = 9$ additive chores, extending the frontier from $m \le 8$~\cite{zhang2026efx} to $m \le 9$. Several natural next steps and limitations merit discussion.
+
+First, for $m = 10$, naive extrapolation of our tree architecture faces an order-of-magnitude barrier: $3^{10} = 59{,}049$ allocations and $30$ cost variables, while even moving from $m = 7$ ($1$ leaf) to $m = 8$ ($25$ leaves) and $m = 9$ ($16{,}740$ leaves) exhibited roughly two orders of magnitude growth per chore in both leaf count and verification CPU hours ($0.001\text{ h} \to 2.15\text{ h} \to 123.2\text{ h}$). Breaking $m = 10$ purely by SMT branching will likely require tighter structural reductions—for instance, strengthening Lemma~\ref{lem:insertion} beyond shared cheapest chores (such as ruling out low-cardinality support ties or exploiting stronger $\mathrm{EF1}/\EFX$ structural invariants)—or switching to problem-specific branch-and-bound Farkas search with learned lemma caching.
+
+Second, closing the remaining external trust gap inside Lean~4 via lightweight rational Farkas replay (extracting compact Farkas vectors per LP branch rather than importing verbose Alethe SAT traces) is an appealing direction for formal verification research, particularly now that \texttt{farkas\_unsat\_sound} and \texttt{SplitTree} are formalized.
+
+\bibliographystyle{plain}
+\bibliography{refs}
+
+\appendix
+\section{Artifact Checksums and Reproducibility}\label{app:repro}
+
+All Lean~4 sources, JSON proof certificates, audit scripts, and audit logs are self-contained. Table~\ref{tab:checksums} records the exact SHA-256 checksums of the primary computational artifacts.
+
+\begin{table}[ht]
+\centering
+\caption{SHA-256 digests of primary proof and audit artifacts.}
+\label{tab:checksums}
+\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+File & SHA-256 Digest \\
+\midrule
+\texttt{m9\_stage1\_pruned.json} & \texttt{9d189758c7bc2a75db782a1dac51da0a36a1497dbdd45791a98afe9142eb4978} \\
+\texttt{m9\_full\_dual\_cvc5\_verified.json} & \texttt{39548c9d0113704205692cf9f4752024caeb0b9534129c3c3362880055bcfea4} \\
+\texttt{m9\_audit\_report.json} & \texttt{8a4f3406ff9d5420b4248373564dd04247fed47d78228c8a02356c8c} \\
+\texttt{m8\_tree\_verified.json} & \texttt{7f487477a9ae02ed8a03980808d8e6c956d0f886b83a3a0b8b33b6896a9980c7} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Verification Commands.}
+To verify the Lean~4 library (\texttt{leanprover/lean4:v4.36.0}) and check axiom dependencies:
+\begin{verbatim}
+cd lean4 && lake build
+lake env lean --stdin <<< "import EFX.MainTheorem
+#print axioms EFX.efx_3_9_from_verified_tree"
+\end{verbatim}
+To re-run the seven-layer SMT tree audit and inspect \texttt{m9\_audit\_report.json}:
+\begin{verbatim}
+python3 audit_m9_proof.py
+\end{verbatim}
+
+\end{document}

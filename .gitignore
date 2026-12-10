@@ -1,0 +1,35 @@
+# Build artifacts & caches
+__pycache__/
+*.pyc
+lean4/.lake/
+*.dylib
+*.so
+*.o
+*.dSYM/
+
+# Paper intermediate build files
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.toc
+paper/pull.out
+
+# Logs & intermediate sharded solver scratch files
+*.log
+s1_*.jsonl
+s1_*.json
+s2_*.jsonl
+shard_*.jsonl
+manifest_*.json
+*_ckpt.json
+m9_probe.json
+
+# Large uncompressed artifacts tracked via .json.gz instead
+m9_full_dual_cvc5_verified.json
+m9_stage1_pruned.json
+m7_mus_alethe.proof
+
+# OS clutter
+.DS_Store

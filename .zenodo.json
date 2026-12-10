@@ -1,0 +1,26 @@
+{
+  "title": "Existence of EFX Allocations for Three Agents and Nine Additive Chores: A Dual-Certified, Lean-Formalized Proof",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "publication_date": "2026-12-10",
+  "creators": [
+    {
+      "name": "Wang, Yuanhongde",
+      "orcid": "0009-0002-0915-1481"
+    }
+  ],
+  "description": "Computer-assisted, dual-certified, and Lean 4 formalized proof that every additive chore division instance with 3 agents, 9 indivisible chores, and nonnegative costs admits an exact EFX allocation. Includes a 2,687-line pure Lean 4.36.0 library (zero Mathlib, zero sorry, standard axioms only), a 16,740-leaf binary split-tree certificate independently verified by both Z3 and cvc5 --check-proofs across alt and zhang16 encodings (7-layer audit, 417.05s), an 11-page LaTeX manuscript, and companion empirical studies on additive chores lower bounds and sub-3 EFX approximations. Manuscript licensed under CC BY 4.0 and verification code under MIT.",
+  "license": "cc-by-4.0",
+  "access_right": "open",
+  "keywords": [
+    "EFX",
+    "fair division",
+    "indivisible chores",
+    "Lean 4",
+    "SMT",
+    "Z3",
+    "cvc5",
+    "cs.GT",
+    "cs.LO"
+  ]
+}

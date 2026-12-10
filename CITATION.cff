@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "Please cite the accompanying preprint for the mathematical results."
+type: software
+title: "Existence of EFX Allocations for Three Agents and Nine Additive Chores: A Dual-Certified, Lean-Formalized Proof"
+authors:
+  - family-names: Wang
+    given-names: Yuanhongde
+    orcid: "https://orcid.org/0009-0002-0915-1481"
+license:
+  - MIT
+  - CC-BY-4.0
+preferred-citation:
+  type: unpublished
+  title: "Existence of EFX Allocations for Three Agents and Nine Additive Chores: A Dual-Certified, Lean-Formalized Proof"
+  authors:
+    - family-names: Wang
+      given-names: Yuanhongde
+      orcid: "https://orcid.org/0009-0002-0915-1481"
+  year: 2026
+  month: 12
+  notes: "Preprint in Computer Science and Game Theory (cs.GT / cs.LO), December 10, 2026. Zenodo DOI pending."
+  license: CC-BY-4.0

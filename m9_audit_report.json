@@ -1,0 +1,56 @@
+{
+  "ALL_PASSED": true,
+  "m": 9,
+  "mode": "full",
+  "total_leaves": 16740,
+  "live_leaves": 16740,
+  "branch_unsat_leaves": 0,
+  "unique_core_clauses": 4811,
+  "core_size_min_med_max": [
+    1,
+    59.0,
+    831
+  ],
+  "depth_min_max": [
+    7,
+    21
+  ],
+  "zhang_16way_implies_alt_rev_proved": true,
+  "cpu_seconds": {
+    "z3_alt_pruned": 33686.6,
+    "z3_zhang_pruned": 126801.46,
+    "cvc5_alt_pruned_check_proofs": 263610.85,
+    "cvc5_zhang_pruned_check_proofs": 18957.37,
+    "equiv_proof_z3_plus_cvc5": 482.11
+  },
+  "spot_check_unpruned_z3_count": 10,
+  "spot_check_cvc5_zhang16_count": 20,
+  "mutation_tests_passed": [
+    {
+      "path_len": 18,
+      "core_size": 40,
+      "dropped_idx": 0
+    },
+    {
+      "path_len": 18,
+      "core_size": 143,
+      "dropped_idx": 0
+    },
+    {
+      "path_len": 15,
+      "core_size": 116,
+      "dropped_idx": 0
+    },
+    {
+      "path_len": 17,
+      "core_size": 63,
+      "dropped_idx": 0
+    },
+    {
+      "path_len": 19,
+      "core_size": 14,
+      "dropped_idx": 0
+    }
+  ],
+  "audit_wall_s": 417.05
+}

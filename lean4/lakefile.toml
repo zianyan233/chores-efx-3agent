@@ -1,0 +1,6 @@
+name = "efx_3_9"
+version = "0.1.0"
+defaultTargets = ["EFX"]
+
+[[lean_lib]]
+name = "EFX"
